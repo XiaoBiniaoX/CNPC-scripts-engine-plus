@@ -1,0 +1,45 @@
+{
+  "repository": "https://maven.aliyun.com/repository/central/",
+  "artifacts": {
+    "org.graalvm.js:js-language:24.1.2": {
+      "path": "org/graalvm/js/js-language/24.1.2/js-language-24.1.2.jar",
+      "bytes": 26174568,
+      "sha256": "c5c8bc278119f818587ab07416717f10f855c43a6885ecf1e9c7cab70eb76b3c"
+    },
+    "org.graalvm.polyglot:polyglot:24.1.2": {
+      "path": "org/graalvm/polyglot/polyglot/24.1.2/polyglot-24.1.2.jar",
+      "bytes": 479963,
+      "sha256": "6da3fe42a16a6d670c3458462df9a8b1f2198783e22819ffcb6f575ba19d5f6e"
+    },
+    "org.graalvm.regex:regex:24.1.2": {
+      "path": "org/graalvm/regex/regex/24.1.2/regex-24.1.2.jar",
+      "bytes": 3565453,
+      "sha256": "f54d2e8c04e457e14ea7ecabacef355af14f9dfd25259326b64aa5cbc53afcbb"
+    },
+    "org.graalvm.sdk:collections:24.1.2": {
+      "path": "org/graalvm/sdk/collections/24.1.2/collections-24.1.2.jar",
+      "bytes": 121973,
+      "sha256": "cb4046c0ca469961b93d6159f87ae17ff449847a3677ffdde59ba09091bf1d84"
+    },
+    "org.graalvm.sdk:nativeimage:24.1.2": {
+      "path": "org/graalvm/sdk/nativeimage/24.1.2/nativeimage-24.1.2.jar",
+      "bytes": 226628,
+      "sha256": "3ceb688a0f75009d14c2f4b2f624420347acd3df824550144ba8f02dd247fcdd"
+    },
+    "org.graalvm.sdk:word:24.1.2": {
+      "path": "org/graalvm/sdk/word/24.1.2/word-24.1.2.jar",
+      "bytes": 22529,
+      "sha256": "0531e93d6a60dda5313f480a969d1b4793fcaacf786798b240f7ded54eebf3cd"
+    },
+    "org.graalvm.shadowed:icu4j:24.1.2": {
+      "path": "org/graalvm/shadowed/icu4j/24.1.2/icu4j-24.1.2.jar",
+      "bytes": 17696710,
+      "sha256": "94edfff5952b411837699810afa1efb3b5254ffecb752df8e12646d24e557970"
+    },
+    "org.graalvm.truffle:truffle-api:24.1.2": {
+      "path": "org/graalvm/truffle/truffle-api/24.1.2/truffle-api-24.1.2.jar",
+      "bytes": 12855659,
+      "sha256": "fd884a7c6b2f8a09bc1bace45d8af42dab02dca38e11c92f43e408b490bd60a3"
+    }
+  }
+}

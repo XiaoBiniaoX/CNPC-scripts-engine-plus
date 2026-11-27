@@ -1,0 +1,95 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+    id 'idea'
+}
+
+version = mod_version
+group = mod_group_id
+base.archivesName = 'cnpc-scripts-engine-plus-1.21.1NeoForge'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+def portTemp = file('Temp/port-1.21.1-20261126')
+
+sourceSets {
+    verification {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+['python', 'java', 'groovy', 'lua', 'zergatul', 'es2024'].each { language ->
+    sourceSets.main.java.srcDir "modules/${language}/src/main/java"
+    sourceSets.main.resources.srcDir "modules/${language}/src/main/resources"
+}
+
+repositories {
+    maven { url = uri('libs/engines') }
+    mavenCentral()
+}
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    runs {
+        client {
+            client()
+            gameDirectory = file("${portTemp}/client")
+        }
+        server {
+            server()
+            gameDirectory = file("${portTemp}/server")
+            programArgument '--nogui'
+        }
+        configureEach {
+            systemProperty 'java.io.tmpdir', portTemp.absolutePath
+            systemProperty 'cnpcscripting.root', projectDir.absolutePath
+            systemProperty 'cnpcscripting.verify', project.hasProperty('verify').toString()
+            systemProperty 'cnpcscripting.python', System.getenv('CNPCSCRIPTING_PYTHON') ?: 'auto'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+    mods {
+        cnpcscripting {
+            sourceSet sourceSets.main
+            if (project.hasProperty('verify')) sourceSet sourceSets.verification
+        }
+    }
+}
+
+dependencies {
+    implementation files(fileTree('libs') { include '*.jar' })
+    compileOnly 'org.jspecify:jspecify:1.0.0'
+    def engines = [
+        'org.apache.groovy:groovy:4.0.33',
+        'top.cnpcscripting.embedded:ecj:3.38.0-neoforge-1',
+        'top.cnpcscripting.embedded:luaj:3.0.1-internal-2',
+        'top.cnpcscripting.embedded:zergatul:0.0.0-1a29d05b-java17-3'
+    ]
+    engines.addAll(new groovy.json.JsonSlurper().parse(file('modules/es2024/dependencies.json')).artifacts.keySet())
+    engines.each { coordinate ->
+        def pinned = coordinate.tokenize(':').last()
+        implementation(coordinate) { transitive = false }
+        jarJar(coordinate) {
+            version { strictly "[${pinned}]"; prefer pinned }
+            transitive = false
+        }
+        additionalRuntimeClasspath(coordinate) { transitive = false }
+    }
+}
+
+// ModDevGradle includes the embedded libraries in the regular distributable JAR.
+jar { manifest.attributes('MixinConfigs': 'mixins.cnpcscripting.json') }
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:-processing'
+}
+tasks.register('pythonRegression', JavaExec) {
+    dependsOn tasks.named('verificationClasses')
+    classpath = sourceSets.verification.runtimeClasspath
+    mainClass = 'top.cnpcscripting.python.PythonRegression'
+    systemProperty 'cnpcscripting.python', System.getenv('CNPCSCRIPTING_PYTHON') ?: 'auto'
+    systemProperty 'java.io.tmpdir', portTemp.absolutePath
+}
