@@ -1,0 +1,41 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+
+license="NC"
+
+[[mods]]
+modId="cnpcscripting"
+version="1.0.0"
+displayName="CNPC Scripts Engine Plus"
+authors="XiaoBiniaoX"
+description='''Python 3.15, Java 17, Groovy 4.x, Zergatul, Lua and independent ES2024 engines for CustomNPCs, with per-tab language selection and CNPCplus syntax checks.'''
+
+# 基础依赖
+[[dependencies.cnpcscripting]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.cnpcscripting]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
+
+# CustomNPCs 依赖
+[[dependencies.cnpcscripting]]
+    modId="customnpcs"
+    mandatory=true
+    versionRange="[1,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.cnpcscripting]]
+    modId="cnpcplus"
+    mandatory=true
+    versionRange="[4.2.0,)"
+    ordering="AFTER"
+    side="BOTH"

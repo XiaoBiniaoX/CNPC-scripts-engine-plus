@@ -1,0 +1,165 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
+    id 'eclipse'
+    id 'maven-publish'
+}
+
+version = '1.0.0'
+group = 'top.cnpcscripting'
+archivesBaseName = 'cnpc-scripts-engine-plus-1.20.1Forge'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+sourceSets {
+    verification {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+
+    runs {
+        client {
+            workingDirectory project.file('Temp-python315-20261125/client')
+            property 'java.io.tmpdir', project.file('Temp-python315-20261125').absolutePath
+            property 'cnpcscripting.verify', project.hasProperty('verify').toString()
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            property 'mixin.debug.export', 'true'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            mods {
+                cnpcscripting {
+                    source sourceSets.main
+                    if (project.hasProperty('verify')) source sourceSets.verification
+                }
+            }
+        }
+
+        server {
+            workingDirectory project.file('Temp-python315-20261125/server')
+            property 'java.io.tmpdir', project.file('Temp-python315-20261125').absolutePath
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            property 'cnpcscripting.verify', project.hasProperty('verify').toString()
+            args '--nogui'
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            mods {
+                cnpcscripting {
+                    source sourceSets.main
+                    if (project.hasProperty('verify')) source sourceSets.verification
+                }
+            }
+        }
+
+        data {
+            workingDirectory project.file('Temp-python315-20261125/data')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            args '--mod', 'cnpcscripting', '--all', '--output', file('src/generated/resources/')
+            mods {
+                cnpcscripting {
+                    source sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+// Language sources are independent directories; their public boundary is LanguageModule.
+['python', 'java', 'groovy', 'lua', 'zergatul', 'es2024'].each { language ->
+    sourceSets.main.java.srcDir "modules/${language}/src/main/java"
+    sourceSets.main.resources.srcDir "modules/${language}/src/main/resources"
+}
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+processResources {
+    exclude 'assets/cnpcplus/**', 'META-INF/accesstransformer.cfg'
+}
+
+repositories {
+    maven { url = uri('libs/engines') }
+    mavenCentral()
+    flatDir { dirs 'libs' }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.6'
+    implementation fg.deobf('lib:CustomNPCs:1.20.1-GBPort-Unofficial-1.20.1.20260711')
+    implementation fg.deobf('top.cnpcplus:cnpcplus:4.2.0-1.20.1Forge')
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    implementation 'org.apache.groovy:groovy:4.0.33'
+    implementation 'top.cnpcscripting.embedded:ecj:3.33.0-forge-1'
+    implementation 'top.cnpcscripting.embedded:luaj:3.0.1-internal-2'
+    implementation 'top.cnpcscripting.embedded:zergatul:0.0.0-1a29d05b-java17-1'
+    compileOnly 'org.jspecify:jspecify:1.0.0'
+    jarJar('org.apache.groovy:groovy:4.0.33') {
+        jarJar.ranged(it, '[4.0.33,4.0.34)')
+        transitive = false
+    }
+    jarJar('top.cnpcscripting.embedded:ecj:3.33.0-forge-1') {
+        jarJar.ranged(it, '[3.33.0-forge-1]')
+        transitive = false
+    }
+    jarJar('top.cnpcscripting.embedded:luaj:3.0.1-internal-2') {
+        jarJar.ranged(it, '[3.0.1-internal-2]')
+        transitive = false
+    }
+    jarJar('top.cnpcscripting.embedded:zergatul:0.0.0-1a29d05b-java17-1') {
+        jarJar.ranged(it, '[0.0.0-1a29d05b-java17-1]')
+        transitive = false
+    }
+    // Direct Polyglot API only: no JSR-223 JavaScript provider can replace CNPC's ES5.
+    def graal = new groovy.json.JsonSlurper().parse(file('modules/es2024/dependencies.json'))
+    graal.artifacts.keySet().each { coordinate ->
+        implementation(coordinate) { transitive = false }
+        jarJar(coordinate) {
+            jarJar.ranged(it, '[24.1.2]')
+            transitive = false
+        }
+    }
+}
+
+jarJar.enable()
+
+mixin {
+    add sourceSets.main, 'cnpcscripting.refmap.json'
+    config 'mixins.cnpcscripting.json'
+}
+
+jar {
+    archiveClassifier = 'slim'
+    manifest.attributes('MixinConfigs': 'mixins.cnpcscripting.json')
+    finalizedBy 'reobfJar'
+}
+
+// The distributable includes the embedded engines. The slim jar is for development only.
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    manifest.attributes('MixinConfigs': 'mixins.cnpcscripting.json')
+    finalizedBy 'reobfJarJar'
+}
+reobf { jarJar {} }
+tasks.named('build') { dependsOn tasks.named('jarJar') }
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:-processing'
+}
+
+tasks.register('pythonRegression', JavaExec) {
+    dependsOn tasks.named('verificationClasses')
+    classpath = sourceSets.verification.runtimeClasspath
+    mainClass = 'top.cnpcscripting.python.PythonRegression'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    systemProperty 'cnpcscripting.python', System.getenv('CNPCSCRIPTING_PYTHON') ?: 'auto'
+    systemProperty 'java.io.tmpdir', project.file('Temp-python315-20261125').absolutePath
+}
