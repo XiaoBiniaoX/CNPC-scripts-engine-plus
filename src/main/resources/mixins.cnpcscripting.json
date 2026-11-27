@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "top.cnpcscripting.mixin",
+  "refmap": "refmap.cnpcscripting.json",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": ["LegacyLanguageNbtMixin"],
+  "injectors": {"defaultRequire": 1}
+}

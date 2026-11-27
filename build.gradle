@@ -1,0 +1,149 @@
+buildscript {
+    repositories {
+        maven { url = 'https://files.minecraftforge.net/maven' }
+        maven { url = 'https://repo.spongepowered.org/maven' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:3.+'
+        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
+    }
+}
+
+apply plugin: 'net.minecraftforge.gradle'
+// Only edit below this line, the above code adds and enables the necessary things for Forge to be setup.
+apply plugin: 'org.spongepowered.mixin'
+apply plugin: 'eclipse'
+
+version = mod_version
+group = mod_group
+archivesBaseName = mod_id
+
+sourceCompatibility = targetCompatibility = compileJava.sourceCompatibility = compileJava.targetCompatibility = '1.8' // Need this here so eclipse task generates correctly.
+
+minecraft {
+    mappings channel: mappings_channel, version: mappings_version
+    // makeObfSourceJar = false // an Srg named sources jar is made by default. uncomment this to disable.
+    // accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
+            property 'forge.logging.console.level', 'debug'
+            arg '-torg.spongepowered.asm.launch.MixinTweaker'
+        }
+
+        server {
+            property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
+            property 'forge.logging.console.level', 'debug'
+            arg '-torg.spongepowered.asm.launch.MixinTweaker'
+        }
+    }
+}
+
+repositories {
+    maven { url = 'https://repo.spongepowered.org/maven' }
+    mavenCentral()
+}
+
+configurations {
+    embed
+    compile.extendsFrom(embed)
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    compileOnly files('libs/[自定义NPC] CustomNPCs_1.12.2-(05Jul20).jar', 'libs/!mixinbooter-10.7.jar')
+    runtimeOnly files('libs/[自定义NPC] CustomNPCs_1.12.2-(05Jul20).jar', 'libs/!mixinbooter-10.7.jar')
+    // Explicit development override may reference existing host API classes; never package the prerequisite.
+    compileOnly files(findProperty('cnpcplusApiClasspath') ?: '../../CNPCplus-Fix/1.12.2Forge/build/libs/cnpcplus-4.2.0-1.12.2Forge.jar')
+    runtimeOnly files('../../CNPCplus-Fix/1.12.2Forge/build/libs/cnpcplus-4.2.0-1.12.2Forge.jar')
+    embed fileTree(dir: 'libs/engines', include: '*.jar', exclude: ['luaj-3.0.1-internal-1.jar', 'luaj-jse-3.0.1.jar'])
+    compileOnly('org.spongepowered:mixin:0.8.5') { transitive = false }
+    annotationProcessor('org.spongepowered:mixin:0.8.5:processor') { transitive = false }
+    annotationProcessor 'com.github.bsideup.jabel:jabel-javac-plugin:1.0.0'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'mcversion', minecraft_version
+
+    from(sourceSets.main.resources.srcDirs) {
+        include 'mcmod.info'
+
+        expand 'mod_id': mod_id, 'mod_name': mod_name, 'version': project.version,
+                'mcversion': minecraft_version, 'mod_description': mod_description,
+                'mod_author': mod_author
+    }
+
+    from(sourceSets.main.resources.srcDirs) {
+        exclude 'mcmod.info'
+    }
+}
+
+sourceSets {
+    main {
+        java.exclude 'com/yourname/**'
+        resources.srcDir 'modules/python/src/main/resources'
+        refMap = mod_mixin_refmap.replace('${mod_id}', mod_id)
+    }
+}
+
+mixin {
+    // MixinBooter installs CNPC mixins late, after mod discovery.
+}
+
+// Gradle/Forge run on JDK8. Jabel is build-only; the resulting mod targets Java8.
+def compilerHome = System.getenv('CNPCSCRIPTING_JAVAC_HOME') ?: 'C:/BinApps/Java/jdk-17.0.11'
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+    options.fork = true
+    options.forkOptions.executable = "${compilerHome}/bin/javac.exe"
+    options.bootstrapClasspath = files("${System.getProperty('java.home')}/lib/rt.jar", "${System.getProperty('java.home')}/lib/jce.jar")
+    options.compilerArgs += ['-parameters', '-Xplugin:jabel']
+}
+
+task mergeEngineServices {
+    inputs.files configurations.embed
+    outputs.dir "$buildDir/generated/engineServices"
+    doLast {
+        def services = [:].withDefault { new LinkedHashSet<String>() }
+        configurations.embed.each { archive ->
+            zipTree(archive).matching { include 'META-INF/services/*' }.visit { entry ->
+                if (!entry.directory) entry.file.readLines('UTF-8').each { line ->
+                    def provider = line.split('#', 2)[0].trim()
+                    if (provider) services[entry.relativePath.pathString].add(provider)
+                }
+            }
+        }
+        // Native factories are registered explicitly, never through global JSR223 discovery.
+        services.remove('META-INF/services/javax.script.ScriptEngineFactory')
+        services.remove('META-INF/services/javax.tools.JavaCompiler')
+        services.each { name, providers ->
+            def target = file("$buildDir/generated/engineServices/$name")
+            target.parentFile.mkdirs()
+            target.setText(providers.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}
+
+jar {
+    dependsOn mergeEngineServices
+    from "$buildDir/generated/engineServices"
+    from {
+        configurations.embed.collect { it.isDirectory() ? it : zipTree(it) }
+    } {
+        exclude 'META-INF/MANIFEST.MF', 'META-INF/maven/**', 'META-INF/*.RSA', 'META-INF/*.SF', 'META-INF/*.DSA', 'module-info.class', 'META-INF/versions/**', 'META-INF/services/**'
+    }
+
+    manifest.attributes(
+            'ForceLoadAsMod': 'true',
+            'FMLCorePluginContainsFMLMod': 'true'
+    )
+}
+
+jar.finalizedBy('reobfJar')
+
+jar.archiveName = "${mod_id}-${mod_version}-${minecraft_version}Forge.jar"
